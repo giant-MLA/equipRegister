@@ -1,0 +1,44 @@
+[project]
+name = "equipregister-api"
+version = "0.1.0"
+description = "Equipment register API"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django==6.1.4",
+    "djangorestframework==3.18.3",
+    "djangorestframework-simplejwt==5.5.1",
+    "drf-spectacular==0.30.0",
+    "celery==5.7.0",
+    "redis==8.2.0",
+    "psycopg[binary]==3.3.10",
+    "django-cors-headers==4.9.0",
+    "argon2-cffi==25.1.0",
+    "gunicorn==27.0.1",
+    "whitenoise==6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-django==4.14.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.7",
+    "factory-boy==3.3.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
