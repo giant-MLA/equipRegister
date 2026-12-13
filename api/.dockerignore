@@ -7,6 +7,5 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
-tests/
 media/
 staticfiles/

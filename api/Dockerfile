@@ -16,7 +16,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /uvx /bin/
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-editable --no-install-project
+# Dev dependencies are installed too: `docker compose run --rm test` uses pytest.
+RUN uv sync --frozen --no-editable --no-install-project
 
 COPY . .
 
