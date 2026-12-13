@@ -1,9 +1,11 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { EmptyState, Notice } from "@/components/ui";
+import { useCanEdit } from "@/components/use-current-user";
 import { fetchCategories, fetchItems } from "@/lib/api/client";
 import { count, money, OWNERSHIP_LABELS } from "@/lib/format";
 
@@ -23,6 +25,7 @@ export default function ItemsPage() {
   const [ownership, setOwnership] = useState("");
   const [ordering, setOrdering] = useState("sku");
   const [page, setPage] = useState(1);
+  const canEdit = useCanEdit();
 
   // Debounce typing so a request is not fired per keystroke.
   useEffect(() => {
@@ -78,7 +81,17 @@ export default function ItemsPage() {
             {items.isLoading ? "Loading…" : `${count(total)} items in the register`}
           </p>
         </div>
-        <p className="text-xs text-neutral-500">Read-only. Items arrive by CSV import.</p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs text-neutral-500">Most items arrive by CSV import.</p>
+          {canEdit ? (
+            <Link
+              href="/items/new"
+              className="rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700"
+            >
+              Add item
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -181,11 +194,21 @@ export default function ItemsPage() {
             <tbody>
               {rows.map((item) => (
                 <tr key={item.id} className="border-b border-neutral-100 last:border-0">
-                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-neutral-700">
-                    {item.sku}
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs">
+                    <Link
+                      href={`/items/${encodeURIComponent(item.sku)}`}
+                      className="text-neutral-700 hover:text-neutral-900 hover:underline"
+                    >
+                      {item.sku}
+                    </Link>
                   </td>
                   <td className="px-4 py-2.5">
-                    <div className="font-medium text-neutral-900">{item.name}</div>
+                    <Link
+                      href={`/items/${encodeURIComponent(item.sku)}`}
+                      className="font-medium text-neutral-900 hover:underline"
+                    >
+                      {item.name}
+                    </Link>
                     <div className="text-xs text-neutral-500">{item.manufacturer}</div>
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{count(item.quantity)}</td>

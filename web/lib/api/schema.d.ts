@@ -67,11 +67,21 @@ export interface paths {
         };
         /**
          * List and search equipment
-         * @description Read-only: the register is populated by CSV import, not by hand.
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
          */
         get: operations["items_list"];
         put?: never;
-        post?: never;
+        /**
+         * Add an item by hand (editor)
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
+         */
+        post: operations["items_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -87,9 +97,35 @@ export interface paths {
         };
         /**
          * Distinct categories with item counts, for the filter dropdown
-         * @description Read-only: the register is populated by CSV import, not by hand.
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
          */
         get: operations["items_categories_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Change history for one SKU, newest first (still readable after a delete)
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
+         */
+        get: operations["items_history_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -107,15 +143,32 @@ export interface paths {
         };
         /**
          * One item, by SKU
-         * @description Read-only: the register is populated by CSV import, not by hand.
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
          */
         get: operations["items_retrieve"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an item (editor). Its history is kept.
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
+         */
+        delete: operations["items_destroy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit an item (editor). The SKU cannot change.
+         * @description The register. Everyone signed in can read; editors can add, edit and delete.
+         *
+         *     CSV import is the normal way in; these endpoints exist so a one-off correction does
+         *     not need a spreadsheet. Every write lands in ItemAudit.
+         */
+        patch: operations["items_partial_update"];
         trace?: never;
     };
     "/api/imports/": {
@@ -191,6 +244,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description * `created` - Created
+         *     * `updated` - Updated
+         *     * `deleted` - Deleted
+         * @enum {string}
+         */
+        ActionEnum: "created" | "updated" | "deleted";
         /** @description One row of the category filter list. */
         Category: {
             category: string;
@@ -280,6 +340,83 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        ItemAudit: {
+            readonly id: number;
+            readonly item_sku: string;
+            readonly item_name: string;
+            readonly action: components["schemas"]["ActionEnum"];
+            readonly source: components["schemas"]["SourceEnum"];
+            /** Format: email */
+            readonly actor: string;
+            readonly import_job: number | null;
+            readonly changes: unknown;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description Editing an item. The SKU is the identity, so it does not change here. */
+        ItemUpdate: {
+            readonly id: number;
+            readonly sku: string;
+            name: string;
+            category: string;
+            manufacturer: string;
+            quantity?: number;
+            /** Format: decimal */
+            unit_price: string;
+            ownership: components["schemas"]["OwnershipEnum"];
+            assigned_to?: string;
+            department?: string;
+            custodian?: string;
+            /**
+             * Format: decimal
+             * @description unit_price x quantity
+             */
+            readonly total_value: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Creating an item by hand. Same rules the CSV importer applies to a row. */
+        ItemWrite: {
+            readonly id: number;
+            /** @description Unique item code, stored upper-case. */
+            sku: string;
+            name: string;
+            category: string;
+            manufacturer: string;
+            quantity?: number;
+            /** Format: decimal */
+            unit_price: string;
+            ownership: components["schemas"]["OwnershipEnum"];
+            assigned_to?: string;
+            department?: string;
+            custodian?: string;
+            /**
+             * Format: decimal
+             * @description unit_price x quantity
+             */
+            readonly total_value: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Creating an item by hand. Same rules the CSV importer applies to a row. */
+        ItemWriteRequest: {
+            /** @description Unique item code, stored upper-case. */
+            sku: string;
+            name: string;
+            category: string;
+            manufacturer: string;
+            quantity?: number;
+            /** Format: decimal */
+            unit_price: string;
+            ownership: components["schemas"]["OwnershipEnum"];
+            assigned_to?: string;
+            department?: string;
+            custodian?: string;
+        };
         /** @description Documented shape of the login body (the schema otherwise guesses wrong). */
         LoginRequestRequest: {
             /** Format: email */
@@ -344,6 +481,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["ImportRow"][];
         };
+        PaginatedItemAuditList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ItemAudit"][];
+        };
         PaginatedItemList: {
             /** @example 123 */
             count: number;
@@ -359,12 +511,31 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Item"][];
         };
+        /** @description Editing an item. The SKU is the identity, so it does not change here. */
+        PatchedItemUpdateRequest: {
+            name?: string;
+            category?: string;
+            manufacturer?: string;
+            quantity?: number;
+            /** Format: decimal */
+            unit_price?: string;
+            ownership?: components["schemas"]["OwnershipEnum"];
+            assigned_to?: string;
+            department?: string;
+            custodian?: string;
+        };
         /**
          * @description * `viewer` - Viewer
          *     * `editor` - Editor
          * @enum {string}
          */
         RoleEnum: "viewer" | "editor";
+        /**
+         * @description * `manual` - Entered in the app
+         *     * `import` - CSV import
+         * @enum {string}
+         */
+        SourceEnum: "manual" | "import";
         TokenRefresh: {
             readonly access: string;
             refresh: string;
@@ -499,6 +670,31 @@ export interface operations {
             };
         };
     };
+    items_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ItemWriteRequest"];
+                "multipart/form-data": components["schemas"]["ItemWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemWrite"];
+                };
+            };
+        };
+    };
     items_categories_list: {
         parameters: {
             query?: {
@@ -523,6 +719,32 @@ export interface operations {
             };
         };
     };
+    items_history_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description The item's SKU. */
+                sku?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedItemAuditList"];
+                };
+            };
+        };
+    };
     items_retrieve: {
         parameters: {
             query?: never;
@@ -540,6 +762,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Item"];
+                };
+            };
+        };
+    };
+    items_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedItemUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedItemUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedItemUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemUpdate"];
                 };
             };
         };

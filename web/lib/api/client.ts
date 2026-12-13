@@ -8,6 +8,10 @@ export type CategoryCount = components["schemas"]["Category"];
 export type ImportJob = components["schemas"]["ImportJob"];
 export type ImportRow = components["schemas"]["ImportRow"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
+export type ItemAuditEntry = components["schemas"]["ItemAudit"];
+export type ItemWriteInput = components["schemas"]["ItemWriteRequest"];
+export type ItemUpdateInput = components["schemas"]["PatchedItemUpdateRequest"];
+export type Ownership = components["schemas"]["OwnershipEnum"];
 
 export type Paginated<T> = {
   count: number;
@@ -193,4 +197,27 @@ export async function downloadTemplate(): Promise<void> {
   link.download = "equipment-import-template.csv";
   link.click();
   URL.revokeObjectURL(url);
+}
+
+export function fetchItem(sku: string) {
+  return apiFetch<Item>(`/api/items/${encodeURIComponent(sku)}/`);
+}
+
+export function fetchItemHistory(sku: string) {
+  return apiFetch<Paginated<ItemAuditEntry>>(withQuery("/api/items/history/", { sku }));
+}
+
+export function createItem(body: ItemWriteInput) {
+  return apiFetch<Item>("/api/items/", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateItem(sku: string, body: ItemUpdateInput) {
+  return apiFetch<Item>(`/api/items/${encodeURIComponent(sku)}/`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteItem(sku: string) {
+  return apiFetch<void>(`/api/items/${encodeURIComponent(sku)}/`, { method: "DELETE" });
 }
