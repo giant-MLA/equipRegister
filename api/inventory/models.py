@@ -7,13 +7,11 @@ SKU_PATTERN = r"^[A-Z0-9][A-Z0-9._-]{0,63}$"
 
 
 def normalize_sku(value: str | None) -> str:
-    """The register treats SKUs case-insensitively; stored form is upper-case."""
+
     return (value or "").strip().upper()
 
 
 class Ownership(models.TextChoices):
-    """How the company came to hold the item - always known, so always required."""
-
     OWNED = "owned", "Owned"
     LEASED = "leased", "Leased"
     RENTED = "rented", "Rented"

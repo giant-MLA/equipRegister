@@ -27,3 +27,10 @@ class ItemSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+
+class CategorySerializer(serializers.Serializer):
+    """One row of the category filter list."""
+
+    category = serializers.CharField()
+    count = serializers.IntegerField()

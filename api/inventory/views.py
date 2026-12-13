@@ -1,10 +1,13 @@
+from django.db.models import Count
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from .models import Item
-from .serializers import ItemSerializer
+from .serializers import CategorySerializer, ItemSerializer
 
 ORDERING_FIELDS = frozenset(
     {"sku", "name", "category", "manufacturer", "quantity", "unit_price", "ownership", "updated_at"}
@@ -63,3 +66,12 @@ class ItemViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         if field in ORDERING_FIELDS:
             return queryset.order_by(ordering)
         return queryset.order_by("sku")
+
+    @extend_schema(
+        responses=CategorySerializer(many=True),
+        summary="Distinct categories with item counts, for the filter dropdown",
+    )
+    @action(detail=False, methods=["get"])
+    def categories(self, request):
+        rows = Item.objects.values("category").annotate(count=Count("id")).order_by("category")
+        return Response(list(rows))
