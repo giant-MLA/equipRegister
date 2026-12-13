@@ -4,8 +4,7 @@ from .models import UserRole
 
 
 class IsEditor(BasePermission):
-    """Only editors may change anything (canonically: start a CSV import)."""
-
+    """Only editors may change anything """
     message = "This action requires the editor role."
 
     def has_permission(self, request, view) -> bool:

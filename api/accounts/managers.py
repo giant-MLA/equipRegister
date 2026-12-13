@@ -2,7 +2,6 @@ from django.contrib.auth.base_user import BaseUserManager
 
 
 class UserManager(BaseUserManager):
-    """Email is the login identifier, so there is no username to normalise."""
 
     use_in_migrations = True
 
