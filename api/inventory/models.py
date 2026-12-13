@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
@@ -16,6 +17,10 @@ class Ownership(models.TextChoices):
     LEASED = "leased", "Leased"
     RENTED = "rented", "Rented"
     BORROWED = "borrowed", "Borrowed"
+
+
+# Who is answerable for the item: at least one of these must be filled in.
+ASSIGNMENT_FIELDS = ("assigned_to", "department", "custodian")
 
 
 class ItemQuerySet(models.QuerySet):
@@ -98,3 +103,62 @@ class Item(models.Model):
     @property
     def total_value(self):
         return self.unit_price * self.quantity
+
+
+class AuditAction(models.TextChoices):
+    CREATED = "created", "Created"
+    UPDATED = "updated", "Updated"
+    DELETED = "deleted", "Deleted"
+
+
+class AuditSource(models.TextChoices):
+    MANUAL = "manual", "Entered in the app"
+    IMPORT = "import", "CSV import"
+
+
+class ItemAudit(models.Model):
+    """One change to one item: who did it, when, and which fields moved.
+
+    The item reference can go away (delete) but the trail should not, so the SKU and
+    name are copied onto the row and the actor's email is kept alongside the FK.
+    """
+
+    item = models.ForeignKey(
+        Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_entries"
+    )
+    item_sku = models.CharField(max_length=64, db_index=True)
+    item_name = models.CharField(max_length=255, blank=True)
+
+    action = models.CharField(max_length=16, choices=AuditAction.choices)
+    source = models.CharField(
+        max_length=16, choices=AuditSource.choices, default=AuditSource.MANUAL
+    )
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="item_audits",
+    )
+    actor_email = models.EmailField(blank=True)
+    import_job = models.ForeignKey(
+        "imports.ImportJob",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="item_audits",
+    )
+
+    # {"unit_price": ["1450.00", "1600.00"]} - old and new, as JSON-safe strings.
+    changes = models.JSONField(default=dict, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["item_sku", "-created_at"], name="item_audit_sku_idx")]
+
+    def __str__(self) -> str:
+        who = self.actor_email or "system"
+        return f"{self.action} {self.item_sku} by {who}"

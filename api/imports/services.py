@@ -20,7 +20,8 @@ from contextlib import contextmanager
 from django.conf import settings
 from django.utils import timezone
 
-from inventory.models import Item
+from inventory import audit
+from inventory.models import Item, ItemAudit
 
 from .models import TERMINAL_STATUSES, ImportJob, ImportRow, ImportStatus, RowStatus
 from .parsing import CsvFormatError, HeaderCheck, ParsedRow, check_header, iter_parsed_rows
@@ -110,10 +111,13 @@ def _validate_rows(job: ImportJob) -> None:
     job.save(update_fields=["processed_rows", "valid_rows", "invalid_rows"])
 
 
-def _upsert(batch: list[dict]) -> tuple[int, int]:
-    """Insert-or-update by SKU. Returns (created, updated)."""
+def _upsert(batch: list[dict], job: ImportJob) -> tuple[int, int]:
+    """Insert-or-update by SKU. Returns (created, updated).
+
+    Both outcomes land in the item audit trail, attributed to whoever uploaded the file.
+    """
     skus = [row["sku"] for row in batch]
-    existing = set(Item.objects.filter(sku__in=skus).values_list("sku", flat=True))
+    before = {item.sku: item for item in Item.objects.filter(sku__in=skus)}
     now = timezone.now()
     items = [Item(**row, created_at=now, updated_at=now) for row in batch]
     Item.objects.bulk_create(
@@ -134,7 +138,17 @@ def _upsert(batch: list[dict]) -> tuple[int, int]:
             "updated_at",
         ],
     )
-    return len(batch) - len(existing), len(existing)
+
+    entries = audit.entries_for_import(
+        rows=batch,
+        before=before,
+        after={item.sku: item for item in items},
+        job=job,
+    )
+    if entries:
+        ItemAudit.objects.bulk_create(entries, batch_size=len(entries))
+
+    return len(batch) - len(before), len(before)
 
 
 def _apply_rows(job: ImportJob) -> None:
@@ -147,7 +161,7 @@ def _apply_rows(job: ImportJob) -> None:
             continue
         batch.append(parsed.values)
         if len(batch) >= settings.IMPORT_BATCH_SIZE:
-            made, changed = _upsert(batch)
+            made, changed = _upsert(batch, job)
             created += made
             updated += changed
             batch.clear()
@@ -156,7 +170,7 @@ def _apply_rows(job: ImportJob) -> None:
             job.save(update_fields=["created_rows", "updated_rows"])
 
     if batch:
-        made, changed = _upsert(batch)
+        made, changed = _upsert(batch, job)
         created += made
         updated += changed
 
