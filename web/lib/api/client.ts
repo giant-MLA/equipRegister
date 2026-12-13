@@ -178,9 +178,11 @@ export function fetchImportRows(jobId: string | number, status: string, page: nu
   );
 }
 
-export function uploadCsv(file: File) {
+export function uploadCsv(file: File, allowReimport = false) {
   const body = new FormData();
   body.append("file", file);
+  // The API refuses the same bytes twice; this is the explicit "yes, I mean it".
+  if (allowReimport) body.append("allow_reimport", "true");
   return apiFetch<ImportJob>("/api/imports/", { method: "POST", body });
 }
 

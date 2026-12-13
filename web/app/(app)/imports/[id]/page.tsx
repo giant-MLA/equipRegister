@@ -60,6 +60,7 @@ export default function ImportDetailPage() {
     { label: "Rejected rows", value: count(data.invalid_rows) },
     { label: "Created", value: count(data.created_rows) },
     { label: "Updated", value: count(data.updated_rows) },
+    { label: "Unchanged", value: count(data.unchanged_rows) },
     { label: "Rejection rate", value: ratio(data.invalid_ratio) },
   ];
 
@@ -101,7 +102,7 @@ export default function ImportDetailPage() {
             value={data.progress_percent}
             label={`${count(data.processed_rows)} of ${count(data.total_rows)} rows checked`}
           />
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
             {stats.map((stat) => (
               <div key={stat.label}>
                 <dt className="text-xs uppercase tracking-wide text-neutral-500">{stat.label}</dt>

@@ -1,25 +1,22 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { UploadDropzone } from "@/components/upload-dropzone";
 import { Card, EmptyState, Notice, ProgressBar, StatusPill } from "@/components/ui";
-import { downloadTemplate, fetchImports, readAuth, uploadCsv } from "@/lib/api/client";
+import { downloadTemplate, fetchImports, readAuth } from "@/lib/api/client";
 import { count, dateTime, duration, isRunning, ratio } from "@/lib/format";
 
 export default function ImportsPage() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const inputRef = useRef<HTMLInputElement>(null);
-
   const [canImport, setCanImport] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
   const [templating, setTemplating] = useState(false);
   const [templateError, setTemplateError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Auth lives in localStorage, which does not exist during the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCanImport(readAuth()?.user.can_import ?? false);
   }, []);
 
@@ -28,16 +25,6 @@ export default function ImportsPage() {
     queryFn: fetchImports,
     refetchInterval: (query) =>
       query.state.data?.results.some((job) => isRunning(job.status)) ? 2000 : false,
-  });
-
-  const upload = useMutation({
-    mutationFn: (selected: File) => uploadCsv(selected),
-    onSuccess: (job) => {
-      setFile(null);
-      if (inputRef.current) inputRef.current.value = "";
-      queryClient.invalidateQueries({ queryKey: ["imports"] });
-      router.push(`/imports/${job.id}`);
-    },
   });
 
   async function onDownloadTemplate() {
@@ -63,49 +50,25 @@ export default function ImportsPage() {
 
       {canImport ? (
         <Card
-          title="Upload a CSV"
-          description="Up to 50 MB, 200,000 rows. Rows with missing or invalid values are rejected; if more than 5% of rows fail, the whole file is rejected and nothing is imported."
+          title="Upload CSVs"
+          description="Drag in one file or a batch — every file gets its own import and its own result. Up to 50 MB and 200,000 rows each. Rows with missing or invalid values are rejected; if more than 5% of rows fail, that whole file is rejected and nothing from it is imported."
           actions={
             <button
               type="button"
               onClick={onDownloadTemplate}
               disabled={templating}
-              className="rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
+              className="whitespace-nowrap rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
             >
               {templating ? "Preparing…" : "Download template"}
             </button>
           }
         >
-          <form
-            className="flex flex-wrap items-center gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (file) upload.mutate(file);
-            }}
-          >
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="text-sm text-neutral-700 file:mr-3 file:rounded-md file:border file:border-neutral-300 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium hover:file:bg-neutral-50"
-            />
-            <button
-              type="submit"
-              disabled={!file || upload.isPending}
-              className="rounded-md bg-neutral-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
-            >
-              {upload.isPending ? "Uploading…" : "Upload and import"}
-            </button>
-            {upload.isError ? (
-              <p className="w-full text-xs text-red-700">
-                {upload.error instanceof Error ? upload.error.message : "Upload failed."}
-              </p>
-            ) : null}
+          <div className="space-y-3">
+            <UploadDropzone />
             {templateError ? (
-              <p className="w-full text-xs text-red-700">{templateError}</p>
+              <p className="text-xs text-red-700">{templateError}</p>
             ) : null}
-          </form>
+          </div>
         </Card>
       ) : (
         <Notice tone="info">
@@ -136,6 +99,7 @@ export default function ImportsPage() {
                   <th className="px-3 py-2.5 text-right font-medium">Rows</th>
                   <th className="px-3 py-2.5 text-right font-medium">Created</th>
                   <th className="px-3 py-2.5 text-right font-medium">Updated</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Unchanged</th>
                   <th className="px-3 py-2.5 text-right font-medium">Rejected</th>
                   <th className="px-3 py-2.5 font-medium">By</th>
                   <th className="px-5 py-2.5 font-medium">When</th>
@@ -172,6 +136,9 @@ export default function ImportsPage() {
                     <td className="px-3 py-3 text-right tabular-nums">{count(job.total_rows)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{count(job.created_rows)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{count(job.updated_rows)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      {count(job.unchanged_rows)}
+                    </td>
                     <td className="px-3 py-3 text-right tabular-nums">{count(job.invalid_rows)}</td>
                     <td className="px-3 py-3 text-xs text-neutral-600">{job.created_by_email}</td>
                     <td className="whitespace-nowrap px-5 py-3 text-xs text-neutral-600">

@@ -38,6 +38,12 @@ export function duration(seconds: number | null | undefined): string {
   return `${minutes}m ${Math.round(seconds % 60)}s`;
 }
 
+export function bytes(value: number): string {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export const STATUS_LABELS: Record<string, string> = {
   pending: "Queued",
   validating: "Checking rows",

@@ -11,6 +11,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    // Auth lives in localStorage, which does not exist during the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (readAuth()) setReady(true);
     else router.replace("/login");
   }, [router]);

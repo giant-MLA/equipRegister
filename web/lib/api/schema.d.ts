@@ -181,7 +181,10 @@ export interface paths {
         /** Recent imports, newest first */
         get: operations["imports_list"];
         put?: never;
-        /** Upload a CSV - the import runs in the background */
+        /**
+         * Upload a CSV - the import runs in the background
+         * @description The same bytes cannot be imported twice: an exact re-upload is refused with 409 because it would revert whatever changed since that file first ran. Pass `allow_reimport=true` to override.
+         */
         post: operations["imports_create"];
         delete?: never;
         options?: never;
@@ -266,6 +269,7 @@ export interface components {
             readonly invalid_rows: number;
             readonly created_rows: number;
             readonly updated_rows: number;
+            readonly unchanged_rows: number;
             /** Format: double */
             readonly invalid_ratio: number | null;
             readonly progress_percent: number;
@@ -859,6 +863,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ImportJob"];
                 };
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

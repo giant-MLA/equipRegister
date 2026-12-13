@@ -1,34 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# web
 
-## Getting Started
-
-First, run the development server:
+The Next.js App Router front end. It talks to the Django API, so start that first — the README
+at the repo root covers the whole system, this file is only about this directory.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # dev server; prints the port it actually got
+npm run build        # production build
+npm start            # run the production build on 3000
+npm run typecheck    # tsc --noEmit
+npm run lint
+npm run gen:api      # regenerate lib/api/schema.d.ts from the running API
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Two things that catch people out:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **The port.** 3000 is often busy on this machine, and `next dev` then moves to 3001 without
+  failing. The URL to open is in the `- Local:` line it prints. Any port you use has to appear
+  in `CORS_ALLOWED_ORIGINS` in the repo-root `.env`, otherwise sign-in fails at the browser
+  with a network error — which reads like a wrong password but is not.
+- **`npm run gen:api`** needs the API running on `http://127.0.0.1:8000`, because it reads
+  `/api/schema/`. The generated types are committed, so you only need this after changing a
+  serializer.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Demo logins are seeded by the API (`uv run python manage.py ensure_demo_users`) from
+`api/accounts/demo_users.json` — four accounts, two viewers and two editors. The README at the
+repo root lists the emails and passwords.

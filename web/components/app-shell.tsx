@@ -17,6 +17,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
+    // Auth lives in localStorage, which does not exist during the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(readAuth()?.user ?? null);
   }, []);
 
