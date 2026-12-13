@@ -35,6 +35,10 @@ class ImportJob(models.Model):
     source_file = models.FileField(upload_to="imports/%Y/%m/", max_length=255)
     original_filename = models.CharField(max_length=255)
 
+    # SHA-256 of the uploaded bytes. The upload endpoint refuses a file it has already
+    # taken, because re-importing an older export silently reverts newer changes.
+    file_sha256 = models.CharField(max_length=64, blank=True, db_index=True)
+
     status = models.CharField(
         max_length=24,
         choices=ImportStatus.choices,
@@ -48,6 +52,10 @@ class ImportJob(models.Model):
     invalid_rows = models.PositiveIntegerField(default=0)
     created_rows = models.PositiveIntegerField(default=0)
     updated_rows = models.PositiveIntegerField(default=0)
+    # Rows the file matched by SKU but left exactly as they were. Reported separately
+    # because "200,000 updated" for an import that moved nothing is how a stale re-upload
+    # hides among real work.
+    unchanged_rows = models.PositiveIntegerField(default=0)
 
     # Share of rows that failed validation, and why the file was turned away.
     invalid_ratio = models.FloatField(null=True, blank=True)

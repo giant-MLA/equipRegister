@@ -111,10 +111,11 @@ def _validate_rows(job: ImportJob) -> None:
     job.save(update_fields=["processed_rows", "valid_rows", "invalid_rows"])
 
 
-def _upsert(batch: list[dict], job: ImportJob) -> tuple[int, int]:
-    """Insert-or-update by SKU. Returns (created, updated).
+def _upsert(batch: list[dict], job: ImportJob) -> tuple[int, int, int]:
+    """Insert-or-update by SKU. Returns (created, updated, unchanged).
 
-    Both outcomes land in the item audit trail, attributed to whoever uploaded the file.
+    Changed rows land in the item audit trail, attributed to whoever uploaded the file.
+    Rows that matched by SKU but moved no field are counted as unchanged, not updated.
     """
     skus = [row["sku"] for row in batch]
     before = {item.sku: item for item in Item.objects.filter(sku__in=skus)}
@@ -148,35 +149,48 @@ def _upsert(batch: list[dict], job: ImportJob) -> tuple[int, int]:
     if entries:
         ItemAudit.objects.bulk_create(entries, batch_size=len(entries))
 
-    return len(batch) - len(before), len(before)
+    unchanged = sum(
+        1
+        for row in batch
+        if (previous := before.get(row["sku"])) is not None
+        and not audit.diff(audit.snapshot(previous), audit.snapshot(row))
+    )
+    updated = len(before) - unchanged
+    return len(batch) - len(before), updated, unchanged
 
 
 def _apply_rows(job: ImportJob) -> None:
-    """Pass 3: write the rows that validated cleanly, counting creations vs updates."""
+    """Pass 3: write the rows that validated cleanly, counting creations, updates and
+    rows that were already up to date."""
     batch: list[dict] = []
-    created = updated = 0
+    created = updated = unchanged = 0
+
+    def flush() -> None:
+        nonlocal created, updated, unchanged
+        made, changed, same = _upsert(batch, job)
+        created += made
+        updated += changed
+        unchanged += same
+        batch.clear()
+        job.created_rows = created
+        job.updated_rows = updated
+        job.unchanged_rows = unchanged
+        job.save(update_fields=["created_rows", "updated_rows", "unchanged_rows"])
 
     for parsed in _parsed_rows(job):
         if not parsed.is_valid or parsed.values is None:
             continue
         batch.append(parsed.values)
         if len(batch) >= settings.IMPORT_BATCH_SIZE:
-            made, changed = _upsert(batch, job)
-            created += made
-            updated += changed
-            batch.clear()
-            job.created_rows = created
-            job.updated_rows = updated
-            job.save(update_fields=["created_rows", "updated_rows"])
+            flush()
 
     if batch:
-        made, changed = _upsert(batch, job)
-        created += made
-        updated += changed
+        flush()
 
     job.created_rows = created
     job.updated_rows = updated
-    job.save(update_fields=["created_rows", "updated_rows"])
+    job.unchanged_rows = unchanged
+    job.save(update_fields=["created_rows", "updated_rows", "unchanged_rows"])
 
 
 def _finish(job: ImportJob, status: str) -> ImportJob:

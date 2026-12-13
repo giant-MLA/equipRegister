@@ -22,6 +22,7 @@ class ImportJobSerializer(serializers.ModelSerializer):
             "invalid_rows",
             "created_rows",
             "updated_rows",
+            "unchanged_rows",
             "invalid_ratio",
             "progress_percent",
             "is_finished",

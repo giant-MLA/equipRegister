@@ -70,7 +70,8 @@ def test_reimporting_the_same_skus_updates_instead_of_duplicating(editor):
 
     job.refresh_from_db()
     assert job.status == ImportStatus.COMPLETED
-    assert (job.created_rows, job.updated_rows) == (0, 2)
+    # Only row 1 moved; row 2 was already exactly that, so it is unchanged, not updated.
+    assert (job.created_rows, job.updated_rows, job.unchanged_rows) == (0, 1, 1)
     assert Item.objects.count() == 2
     assert Item.objects.get(sku="LT-0001").quantity == 99
 
