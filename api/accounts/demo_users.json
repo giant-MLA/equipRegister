@@ -1,0 +1,30 @@
+[
+  {
+    "email": "viewer@example.com",
+    "full_name": "Vera Viewer",
+    "role": "viewer",
+    "password": "ViewerPass123!",
+    "is_staff": false
+  },
+  {
+    "email": "editor@example.com",
+    "full_name": "Eddie Editor",
+    "role": "editor",
+    "password": "EditorPass123!",
+    "is_staff": true
+  },
+  {
+    "email": "grace.mutiso@example.com",
+    "full_name": "Grace Mutiso",
+    "role": "viewer",
+    "password": "GracePass123!",
+    "is_staff": false
+  },
+  {
+    "email": "samuel.kamau@example.com",
+    "full_name": "Samuel Kamau",
+    "role": "editor",
+    "password": "SamuelPass123!",
+    "is_staff": true
+  }
+]
