@@ -42,3 +42,8 @@ Its breakdown:
 - majority of the time was consumed on working on the backend and and their respective tests and tweaks (approx. 3hrs).
 
 -The frontend implementation took less time since i had manually worked on the pages and had AI handle the html.
+
+## AI tools used
+
+Deepseek API(model: deepseek v4 flash)
+hermes agent
