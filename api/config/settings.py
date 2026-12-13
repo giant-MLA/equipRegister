@@ -8,7 +8,13 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+import dj_database_url
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+load_dotenv(BASE_DIR.parent / ".env", override=False)
 
 
 def env(name: str, default: str | None = None) -> str | None:
@@ -84,17 +90,34 @@ TEMPLATES = [
 
 # ----------------------------------------------------------------------- database
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("POSTGRES_DB", "equipregister"),
-        "USER": env("POSTGRES_USER", "equipregister"),
-        "PASSWORD": env("POSTGRES_PASSWORD", "equipregister"),
-        "HOST": env("POSTGRES_HOST", "localhost"),
-        "PORT": env("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+# One DATABASE_URL wins when it is set, which is how the app is pointed at a real
+# Postgres. Otherwise the POSTGRES_* pieces are used — that is what compose passes per
+# service. A URL with no database path ("postgresql://user:pw@host:5432/") falls back to
+# POSTGRES_DB, so a half-filled URL still lands somewhere sensible.
+DATABASE_URL = env("DATABASE_URL", "")
+
+if DATABASE_URL:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=60,
+            conn_health_checks=True,
+        )
     }
-}
+    if not DATABASES["default"].get("NAME"):
+        DATABASES["default"]["NAME"] = env("POSTGRES_DB", "equipregister")
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("POSTGRES_DB", "equipregister"),
+            "USER": env("POSTGRES_USER", "equipregister"),
+            "PASSWORD": env("POSTGRES_PASSWORD", "equipregister"),
+            "HOST": env("POSTGRES_HOST", "localhost"),
+            "PORT": env("POSTGRES_PORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        }
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

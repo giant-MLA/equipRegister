@@ -137,11 +137,44 @@ docker compose run --rm test
 **On the host with uv** (faster loop):
 
 ```bash
-docker compose up -d db          # the suite needs a database
+docker compose start db          # the suite needs a database
 cd api
 uv sync
-POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5433 uv run pytest -q
+uv run pytest -q
 ```
+
+That works without exporting anything because `api/config/settings.py` reads a `.env` at the
+repo root: copy `.env.example` to `.env` once and set `POSTGRES_PORT=5433` (the port compose
+publishes). Real environment variables always win over the file.
+
+To point the app at a Postgres of your own instead, set one variable in `.env` — it wins over
+every `POSTGRES_*` value:
+
+```
+DATABASE_URL=postgresql://user:password@localhost:5432/yourdatabase
+```
+
+The database has to exist already; the tables do not. `uv run python manage.py migrate` then
+`uv run python manage.py ensure_demo_users` gives you the schema and the two demo logins.
+
+**Running the API on the host** rather than in a container, for a faster edit loop:
+
+```bash
+docker compose start db redis    # Postgres on 5433, Redis on 6380
+cd api
+uv run python manage.py migrate
+uv run python manage.py runserver 8000
+```
+
+and the worker, in a second shell:
+
+```bash
+cd api
+uv run celery -A config worker --loglevel=info --pool=solo
+```
+
+Both read the same `.env`. On Windows keep `--pool=solo`: the default prefork pool does not
+work under the platform's process model.
 
 Lint and format check:
 

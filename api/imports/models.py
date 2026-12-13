@@ -65,7 +65,9 @@ class ImportJob(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        # -id breaks the tie: two jobs created within the same clock tick (Windows timers
+        # are coarse) would otherwise come back in whatever order the planner felt like.
+        ordering = ["-created_at", "-id"]
         verbose_name = "import job"
         verbose_name_plural = "import jobs"
         indexes = [models.Index(fields=["status", "-created_at"], name="import_status_created_idx")]
