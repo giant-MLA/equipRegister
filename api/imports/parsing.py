@@ -1,7 +1,3 @@
-"""The equipment CSV contract: which columns we read, and what makes a row usable.
-
-Kept free of database and Celery concerns so the rules can be tested on their own.
-"""
 
 from __future__ import annotations
 
