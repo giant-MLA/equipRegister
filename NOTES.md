@@ -45,5 +45,6 @@ Its breakdown:
 
 ## AI tools used
 
-Deepseek API(model: deepseek v4 flash)
+Deepseek API(model: deepseek v4 flash).
+
 hermes agent
