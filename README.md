@@ -54,21 +54,28 @@ docker compose down -v     # stop and wipe both
 
 ## Sign in
 
-Two kinds of user, created automatically on first start:
+Four accounts, seeded on every start from `api/accounts/demo_users.json`:
 
 | Kind | Email | Password | Can do |
 |---|---|---|---|
 | Viewer | `viewer@example.com` | `ViewerPass123!` | Browse and search the register. No import. |
 | Editor | `editor@example.com` | `EditorPass123!` | Everything above, plus CSV imports. |
+| Viewer | `grace.mutiso@example.com` | `GracePass123!` | Browse and search the register. No import. |
+| Editor | `samuel.kamau@example.com` | `SamuelPass123!` | Everything above, plus CSV imports. |
 
-The seeded editor is a *staff* user, so it can sign in to Django admin at `/admin/`, but it
-has no model permissions there — for real admin work, create a superuser:
+The list is data, not code — add a person or change a role by editing that JSON and restarting
+(`uv run python manage.py ensure_demo_users` applies it to a running database). The command is
+idempotent: it creates what is missing and leaves existing accounts, including changed
+passwords, alone. `--force` resets the listed passwords; `--file` seeds a different file.
+
+Both editors are *staff* users, so they can sign in to Django admin at `/admin/`, but they have
+no model permissions there — for real admin work, create a superuser:
 
 ```bash
 docker compose exec api python manage.py createsuperuser
 ```
 
-Set `SEED_DEMO_USERS=0` to skip creating the two demo accounts.
+Set `SEED_DEMO_USERS=0` to skip seeding the demo accounts altogether.
 
 ## Using it
 
@@ -77,9 +84,10 @@ Set `SEED_DEMO_USERS=0` to skip creating the two demo accounts.
   register is on screen, including who is responsible for the item. Editors can also add,
   edit or delete a single item by hand, and every item carries a change history: what
   moved, from what to what, by whom, and whether it came from this screen or an import.
-- **Imports** — editors see an upload card. Pick a CSV, upload, and the app takes you to
-  that import's page, which refreshes itself while the import runs and then shows the
-  totals plus every row that was rejected and why.
+- **Imports** — editors see an upload card they can drop files onto, one or a batch. Each file
+  becomes its own import, uploaded one at a time, with its own row in the list and its own
+  result — open one to watch it run and see the totals plus every row that was rejected and
+  why. Anything that is not a `.csv` is refused in the browser before it costs an upload.
 - **Template** — the "Download template" button gives you a CSV with the exact header and
   two example rows, so the column names cannot be guessed wrong.
 
@@ -115,8 +123,17 @@ as underscores (`Unit Price` = `unit_price`).
   rows fail, the whole file is rejected and **nothing** is imported — a file that is
   broadly broken is a file that needs fixing, not patching.
 - Under the threshold, the good rows are imported and the bad ones are listed.
-- Rows are upserted by SKU: re-uploading the same export updates quantities and prices
-  instead of creating duplicates.
+- Rows are upserted by SKU, so a newer export updates the existing items instead of creating
+  duplicates.
+- The **same bytes can only be imported once**. Re-uploading a file the API has already taken
+  is refused with `409` and a message naming the original import, because replaying an older
+  export silently puts its values back over everything changed since. `allow_reimport=true` —
+  the "Import anyway" button — overrides it deliberately. The check is byte-exact: an export
+  re-saved through Excel is a different file and will get through, which is why the counters
+  below matter.
+- A row that matches a stored item but moves no field is counted as **unchanged**, not
+  updated, so a no-op import reads `0 created, 0 updated, 200,000 unchanged` instead of
+  pretending it did a day's work.
 - The same SKU twice inside one file is an error on the second occurrence.
 
 The percentage and the row ceiling are configurable (`IMPORT_MAX_INVALID_RATIO`,
@@ -175,6 +192,26 @@ uv run celery -A config worker --loglevel=info --pool=solo
 
 Both read the same `.env`. On Windows keep `--pool=solo`: the default prefork pool does not
 work under the platform's process model.
+
+**Running the web app in dev**, with the API on 8000 already up:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+`next dev` asks for port 3000 and quietly moves to 3001 if something else holds it — watch the
+`- Local:` line it prints, that is the URL to open. Both are trusted by the API as long as
+`CORS_ALLOWED_ORIGINS` in `.env` lists them, which it does by default. To pin the port instead:
+
+```bash
+npm run dev -- -p 3100
+```
+
+Signing in with a different port than the one listed in `CORS_ALLOWED_ORIGINS` looks like a
+wrong password: the request is blocked at the browser, not rejected by the API. Add the origin
+to `.env` and restart `runserver`.
 
 Lint and format check:
 
