@@ -39,7 +39,7 @@ i would diverge from the assigned scope but would implement some few additions (
 This project took me total of 6 to 7hours of total development time.
 
 Its breakdown:
-- majority of the time was consumed on working on the backend and and their respective tests and tweaks (approx. 3hrs).
+- majority of the time was consumed on working on the backend and and their respective tests and tweaks (approx. 5hrs).
 
 -The frontend implementation took less time since i had manually worked on the pages and had AI handle the html.
 
