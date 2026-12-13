@@ -36,7 +36,7 @@ i would diverge from the assigned scope but would implement some few additions (
 
 ## How long this took
 
-This project took me total of just above 5 hours of total development time.
+This project took me total of 6 to 7hours of total development time.
 
 Its breakdown:
 - majority of the time was consumed on working on the backend and and their respective tests and tweaks (approx. 3hrs).
